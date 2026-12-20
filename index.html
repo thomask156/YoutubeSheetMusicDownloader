@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PianoPress · Video to sheet music</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f3ec;color:#1b342f;font:16px/1.5 "Segoe UI",sans-serif}main{max-width:1020px;margin:auto;padding:30px 5% 80px}header,.row,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #c9cdc3;padding-bottom:20px;justify-content:space-between}b{font-size:19px}small,summary,label{font-size:14px;color:#4c645e}h1,h2{font-family:Georgia;font-weight:400;line-height:1.1;margin:36px 0 12px}h1{font-size:clamp(36px,5vw,55px);letter-spacing:-1.5px}h2{font-size:32px}p{margin:10px 0 20px}
+section,article{padding:22px;background:#fff;border:1px solid #dbdfd6;border-radius:13px;margin:16px 0}input,select,button,.file{font:inherit;border:1px solid #becbc4;background:white;color:inherit;padding:10px 14px;border-radius:7px;max-width:100%}
+button,.file,summary{cursor:pointer}button:hover,.file:hover{background:#e6efe9}.primary{background:#12604e;color:white;border-color:#12604e;font-weight:600}.primary:hover{background:#084535}button:disabled{opacity:.45;cursor:default}.wide{flex:1;min-width:190px}label input{display:block;width:100%}details{margin-top:15px}summary{margin-bottom:8px}#status{white-space:pre-wrap;overflow-wrap:anywhere;color:#8b3d25}#status.busy{color:#136252}article{padding:14px}article img{width:100%;display:block;margin-top:12px}article.skip img{opacity:.4}.bar{justify-content:space-between}.bar button{padding:4px 12px}.bar label{display:flex;gap:7px;align-items:center}.bar input{width:18px;height:18px;accent-color:#12604e}footer{position:sticky;bottom:0;background:#f5f3ecf7;border-top:1px solid #c9cdc3;padding:14px 0}#mark{display:inline-block;vertical-align:middle;background:repeating-linear-gradient(90deg,#15382e 0 2px,transparent 2px 9px);border:2px solid;height:24px;width:40px;margin-right:9px}a{color:inherit}dialog{max-width:98vw;border:none;border-radius:10px}dialog img{max-width:94vw}dialog::backdrop{background:#122821aa}
+</style>
+<link rel="stylesheet" href="library.css">
+<main>
+<header><b><span id="mark"></span>PianoPress</b><div class="row"><button id="home">Library</button><button id="batchButton">Playlists</button><button class="primary" id="create">＋ New score</button></div></header>
+<div id="batchPanel" hidden>
+<h1>Import playlists</h1>
+<p>Paste one public YouTube playlist link per line. PianoPress downloads each new video temporarily to look for printed piano music.</p>
+<section>
+<textarea id="links" rows="3" aria-label="Playlist URLs" placeholder="https://www.youtube.com/playlist?list=…"></textarea>
+<div class="bar"><div class="row"><label>Quality <select id="batchQuality"><option value="1440">Up to 1440p</option><option value="1080">Save data · 1080p</option></select></label>
+<label>Frames per second <select id="batchRate"><option>1</option><option selected>3</option><option>6</option></select></label></div>
+<button id="stopBatch" hidden>Stop after current video</button><button id="startBatch" class="primary">Start import</button></div>
+<p id="batchError" role="alert"></p>
+<small>Clear scores save automatically. Keep the app open until the queue finishes and you’ve reviewed any flagged captures.</small>
+</section>
+<div class="bar"><b id="batchStatus" role="status"></b><small id="batchCounts"></small></div>
+<div id="queueRows"></div>
+</div>
+<div id="shelf">
+<div class="bar"><h1>Sheet music</h1><div class="row"><button id="emailBooks">Email PDFs</button><button id="folder">Open scores folder ↗</button></div></div>
+<div class="row" id="tools">
+<input class="wide" type="search" id="search" placeholder="Search your scores" aria-label="Search scores">
+<select id="sort" aria-label="Sort scores"><option value="recent">Newest first</option><option value="name">Title A–Z</option><option value="pages">Most pages</option></select>
+<button id="refresh" title="Refresh library" aria-label="Refresh library">↻</button></div>
+<div id="filters" class="row"><button data-filter="scores">Scores</button><button data-filter="all">All PDFs</button><button data-filter="previous">Earlier versions</button><small id="total"></small></div>
+<div id="selection" class="row">
+<label><input type="checkbox" id="pickAll"> Select all shown</label>
+<strong id="pickedCount" aria-live="polite"></strong>
+<button id="clearPicked" hidden>Clear</button>
+<button id="downloadPicked" class="primary" hidden>Download ZIP</button>
+<button id="optimizePicked" hidden title="Download smaller grayscale copies and keep your library unchanged">Optimized ZIP</button>
+<button id="deletePicked" class="remove" hidden>Delete selected</button>
+<span id="bulkError" role="alert" hidden></span>
+</div>
+<div id="books"></div><p id="empty" role="status"></p>
+</div>
+<div id="reader" hidden><div class="bar"><button id="back">← Library</button><strong id="reading"></strong><div class="row"><a id="youtube" target="_blank" rel="noopener noreferrer" hidden>Watch on YouTube ↗</a><button id="xmlOpen">Convert to MusicXML</button><button id="sharpOpen">Sharpen</button><button id="emailOpen">Email</button><button class="remove" id="deleteOpen">Delete</button><a class="primary" id="copy">Save a copy</a></div></div>
+<iframe id="document" title="PDF viewer"></iframe></div>
+<div id="studio" hidden>
+<h1>From video to music stand</h1>
+<p>Clear captures save automatically as optimized grayscale PDFs at full resolution. If a passage looks blurry, cut off, missing or repeated, you’ll get a chance to check it first.</p>
+<section><form id="form">
+<div class="row"><input id="url" type="url" required class="wide" placeholder="Paste a YouTube video URL" aria-label="YouTube video URL"><button class="primary" id="submitScore">Add score</button>
+<label class="file" for="video">Open local video</label><input hidden id="video" type="file" accept="video/*,.mkv"></div>
+<label class="row" style="margin-top:16px;cursor:pointer;width:fit-content"><input type="checkbox" id="reviewFirst" autocomplete="off" style="width:18px;height:18px;margin:0;accent-color:#12604e">Review and crop even if checks pass</label>
+<details><summary>Scan settings</summary>
+<div class="row"><label>Search area <select id="area"><option value="0,100">Full frame</option><option value="0,50">Top half</option><option value="50,100">Bottom half</option></select></label>
+<label>Frames per second <select id="rate"><option>1</option><option selected>3</option><option>6</option></select></label>
+<label>YouTube quality <select id="quality"><option value="1440">Up to 1440p</option><option value="1080">Save data · up to 1080p</option></select></label></div></details>
+</form><div id="status" role="status"></div></section>
+<div id="hint"><small>Best with still, black-on-white scores. Both staves must be visible together. Audio and falling keys alone cannot be converted.</small></div>
+<div id="review" hidden><h2>Review the score</h2><p>Use Crop to adjust any capture. Uncheck unwanted systems or use the arrows to reorder. Save PDF when the selection looks right.</p>
+<div id="warnings" hidden><strong id="warningCount"></strong><button id="nextIssue">Jump to issue ↓</button></div>
+<section><div class="row"><label class="wide">Title<input id="title" maxlength="150"></label><label class="wide">Composer or credit<input id="credit" maxlength="200"></label></div>
+<div class="row" style="margin:12px 0"><label class="wide">Tempo or direction<input id="tempo" maxlength="80"></label><label class="wide">Arranger<input id="arranger" maxlength="150"></label></div>
+<div class="row"><label class="wide">Copyright or footer<input id="notice" maxlength="200"></label></div>
+<small>The PDF uses these captures in grayscale at full resolution. Check the order and look for cropped markings before saving.</small></section>
+<div id="list"></div>
+<footer class="bar"><b id="count"></b><div class="row">
+<label>Paper <select id="paper"><option>Letter</option><option>A4</option></select></label>
+<label>Max per page <select id="per"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+<button class="primary" id="save">Save PDF</button></div>
+<small id="exportNote" role="status"></small></footer></div>
+</div></main><dialog id="zoom"><button onclick="this.parentElement.close()">Close</button><br><img alt="Enlarged system"></dialog>
+<dialog id="xmlDialog" aria-labelledby="xmlHeading">
+<h2 id="xmlHeading">MusicXML for MuseScore</h2>
+<strong id="xmlTitle"></strong>
+<p id="xmlStatus" role="status"></p>
+<progress id="xmlProgress" aria-label="Recognizing music" hidden></progress>
+<p>Check notes, rhythms, repeats and lyrics against the PDF before playing or printing. Recognition can make mistakes.</p>
+<div class="row"><button id="xmlClose">Close</button><a id="xmlDownload" hidden>Download MusicXML</a><button class="primary" id="xmlLaunch" hidden>Open in MuseScore</button></div>
+</dialog>
+<dialog id="sharpDialog" aria-labelledby="sharpTitle">
+<h2 id="sharpTitle">Sharpen score</h2>
+<p>Compare the first score image on a page. Click the overview to inspect a different area.</p>
+<div class="row">
+<label>Page <select id="sharpPage"></select></label>
+<label>Strength <input id="sharpAmount" type="range" min="5" max="100" step="5" value="65"> <output id="sharpValue">65%</output></label>
+</div>
+<div id="sharpView" hidden>
+<canvas id="sharpMap" aria-label="Choose area to magnify"></canvas>
+<div class="row"><div>Original<canvas id="sharpBefore"></canvas></div><div>Sharpened<canvas id="sharpAfter"></canvas></div></div>
+</div>
+<p id="sharpStatus" role="status"></p>
+<div class="row"><button id="sharpCancel">Cancel</button><button id="sharpSave" class="primary" disabled>Save sharpened copy</button></div>
+</dialog>
+<dialog id="mailDialog" aria-labelledby="mailHeading">
+<div class="bar"><b id="mailHeading">Email PDFs to myself</b><button id="closeMail">Close</button></div>
+<p>Choose attachments, up to 17 MB combined.</p>
+<div id="mailChoices"></div>
+<label>Your email address<input id="mailAddress" type="email" autocomplete="email" required></label>
+<div class="row"><button id="draftMail">Save email draft (.eml)</button><small>Open in a compatible mail app and send.</small></div>
+<details id="direct"><summary>Send directly through Gmail</summary>
+<label>Google app password<input id="mailPassword" type="password" autocomplete="off" placeholder="16-character app password"></label>
+<p>Use an app password from your Google Account. Never enter your regular password. PianoPress uses it for this send only.</p>
+<button class="primary" id="sendMail">Send to myself</button></details>
+<p id="mailResult" role="status"></p>
+</dialog>
+<dialog id="cropper" aria-labelledby="cropHeading">
+<div class="bar"><b id="cropHeading">Crop system</b><small id="cropSize"></small></div>
+<p>Drag the edges or corners to resize. Drag inside to move. The shaded area stays out of the PDF.</p>
+<canvas id="cropCanvas" aria-label="Original video frame and selected area"></canvas>
+<div class="row" id="cropFields">
+<label>Left<input type="number" id="cropLeft"></label><label>Top<input type="number" id="cropTop"></label>
+<label>Right<input type="number" id="cropRight"></label><label>Bottom<input type="number" id="cropBottom"></label>
+<small>Pixels from the frame edges</small></div>
+<div class="bar"><button id="resetBox">Reset to detected crop</button><div class="row"><button id="cancelBox">Cancel</button><button class="primary" id="applyBox">Apply crop</button></div></div>
+</dialog>
+<dialog id="deleteDialog" aria-labelledby="deleteHeading">
+<h2 id="deleteHeading">Delete this PDF?</h2>
+<strong id="deleteName"></strong>
+<p>Selected library files will move to your system trash. Other copies stay where they are.</p>
+<p id="deleteError" role="alert"></p>
+<div class="row"><button id="cancelDelete" autofocus>Cancel</button><button id="confirmDelete">Move to trash</button></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id)
+let items=[],busy=false
+function count(){
+ const n=items.filter(x=>x.keep).length
+ $('count').textContent=n+' of '+items.length+' selected'
+ $('save').disabled=!n
+
+}
+function render(){
+ $('list').replaceChildren()
+ const flagged=items.filter(x=>x.issues?.length)
+ $('warnings').hidden=!flagged.length
+ $('warningCount').textContent=flagged.length+(flagged.length===1?' capture to check':' captures to check')
+ let next=0
+ $('nextIssue').onclick=()=>{
+   const cards=$('list').querySelectorAll('.flagged')
+   if(cards.length)cards[next++%cards.length].scrollIntoView({behavior:'smooth',block:'center'})
+ }
+ items.forEach((item,i)=>{
+ const card=document.createElement('article')
+ card.innerHTML='<div class="bar"><label><input type="checkbox"><strong></strong></label><div class="row"><small></small><button aria-label="Move up">↑</button><button aria-label="Move down">↓</button></div></div><img>'
+ const check=card.querySelector('input'),img=card.querySelector('img')
+ check.checked=item.keep
+ check.onchange=()=>{item.keep=check.checked;card.classList.toggle('skip',!item.keep);count()}
+ check.onchange()
+ card.querySelector('strong').textContent='System '+(i+1)
+ card.querySelector('small').textContent=(item.count<2?'Brief glimpse · ':'')+Math.floor(item.time/60)+':'+String(Math.floor(item.time%60)).padStart(2,'0')
+ card.querySelectorAll('button').forEach((b,k)=>{
+ const j=i+(k?1:-1);b.disabled=j<0||j>=items.length
+ b.onclick=()=>{[items[i],items[j]]=[items[j],items[i]];render()}
+ })
+ if(item.issues?.length){
+   card.classList.add('flagged')
+   const warning=document.createElement('p')
+   warning.className='issueText'
+   warning.textContent='Check original · '+item.issues.join(' ')
+   card.insertBefore(warning,img)
+ }
+ const crop=document.createElement('button')
+ crop.textContent=item.crop?'Edit crop':'Crop'
+ crop.onclick=()=>editCrop(item,i,img,crop)
+ card.querySelector('.row').append(crop)
+ img.src=item.crop?'frame/'+item.id+'/'+item.crop.join(',')+'.png':item.id+'.png';img.alt='System '+(i+1);img.style.cursor='zoom-in'
+ img.onclick=()=>{$('zoom').querySelector('img').src=img.src;$('zoom').showModal()}
+ $('list').append(card)
+ })
+ count()
+}
+async function scan(mode,file){
+ if(busy)return
+ const autoSave=!!mode&&!$('reviewFirst').checked
+ if(mode){items=[];$('exportNote').textContent='';$('hint').hidden=false}
+ busy=true;$('review').hidden=true;$('status').className='busy';$('status').textContent='Opening video…'
+ $('form').querySelectorAll('button,input,select').forEach(x=>x.disabled=true)
+ try{
+ const settings=JSON.stringify({url:$('url').value,review:!autoSave,region:$('area').value.split(',').map(Number),rate:+$('rate').value,economy:$('quality').value==='1080'})
+ if(mode){
+ const r=await fetch(mode,{method:'POST',headers:file?{'X-Settings':settings}:{},body:file||settings})
+ if(!r.ok)throw Error('Could not start the scan. Check the launcher window.')
+ }
+ while(true){
+ const d=await (await fetch('state')).json()
+ $('status').textContent=d.message||''
+ if(d.status==='busy'){await new Promise(r=>setTimeout(r,750));continue}
+ if(d.status==='error')throw Error(d.message)
+ if(d.status==='existing'&&mode){
+   $('status').textContent='Already in your library. Select review to import another version.'
+   await showLibrary(d.saved)
+   return
+ }
+ if(d.status==='done'){
+ items=d.items;$('title').value=file?.name.replace(/\.[^.]+$/,'').slice(0,150)||d.title;$('credit').value=d.credit
+ for(const key of ['tempo','arranger','notice'])$(key).value=''
+ const flagged=items.some(x=>x.issues?.length)
+ if(autoSave&&!flagged&&items.some(x=>x.keep)){
+   try{
+     await exportPDF($('status'))
+     return
+   }catch(e){
+     $('status').className=''
+     $('status').textContent='Could not save automatically. '+e.message+' Check the selection below and retry.'
+   }
+ }else if(autoSave){
+   $('status').className=''
+   $('status').textContent=items.some(x=>x.keep)?'Saving paused. Check the highlighted captures below.':'Only brief glimpses were found. Select the systems to include before saving.'
+ }
+ $('review').hidden=false;$('hint').hidden=true;render()
+ }
+ break
+ }
+ }catch(e){$('status').className='';$('status').textContent=e.message}
+ finally{busy=false;$('form').querySelectorAll('button,input,select').forEach(x=>x.disabled=false);$('video').value=''}
+}
+$('form').onsubmit=e=>{e.preventDefault();scan('scan')}
+$('reviewFirst').onchange=()=>{$('submitScore').textContent=$('reviewFirst').checked?'Scan & review':'Add score'}
+$('video').onchange=e=>{if(e.target.files.length)scan('file',e.target.files[0])}
+async function exportPDF(note){
+ note.textContent='Placing the video captures into your PDF…'
+ $('save').disabled=true
+ const params={ids:items.filter(x=>x.keep).map(x=>x.id)}
+ params.crops=Object.fromEntries(items.filter(x=>x.keep&&x.crop).map(x=>[x.id,x.crop]))
+ for(const id of ['title','credit','per','paper','tempo','arranger','notice'])params[id]=$(id).value
+ const r=await fetch('pdf',{method:'POST',body:JSON.stringify(params)})
+ if(!r.ok)throw Error('PDF export failed.')
+ const result=await r.json()
+ if(result.error)throw Error(result.error)
+ items=[]
+ $('reviewFirst').checked=false
+ $('reviewFirst').onchange()
+ $('url').value=''
+ $('review').hidden=true
+ $('list').replaceChildren()
+ $('hint').hidden=false
+ note.textContent=''
+ await showLibrary(result.saved)
+}
+async function savePDF(){
+ if(busy)return
+ busy=true
+ try{await exportPDF($('exportNote'))}
+ catch(e){$('exportNote').textContent=e.message}finally{busy=false;count()}
+}
+$('save').onclick=savePDF
+
+scan()
+</script><script src="crop.js"></script><script src="library.js"></script><script src="extras.js"></script></html>
